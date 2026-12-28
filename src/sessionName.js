@@ -10,3 +10,12 @@ export function sessionListName(session,games,players) {
  const hosts=hostIds.map(id=>players.find(p=>p.id===id)?.name).filter(name=>name&&name.trim().toLowerCase()!=='eric c');
  return [day,...hosts].join(' ');
 }
+
+export function sessionListDate(session,games) {
+ const savedName=session.custom_name?.trim()||session.name?.trim();
+ const date=/^\d{4}-\d{2}-\d{2}$/.test(savedName)
+  ? `${savedName}T12:00:00`
+  : games.filter(game=>game.session_id===session.id).reduce((earliest,game)=>!earliest||game.date<earliest?game.date:earliest,null)??session.created_at;
+ const timestamp=Date.parse(date||'');
+ return Number.isFinite(timestamp)?timestamp:0;
+}
