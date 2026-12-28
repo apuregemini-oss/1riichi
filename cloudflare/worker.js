@@ -58,6 +58,17 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
     return json(next);
    }
    const removeSession=path.match(/^\/api\/admin\/sessions\/([^/]+)$/);
+   if(removeSession&&request.method==='PATCH'){
+    requireValue(!!owner,'Only the owner can change session names.',403);
+    const name=body.name?.trim();requireValue(typeof name==='string'&&name.length>0&&name.length<=80,'Enter a session name (up to 80 characters).');
+    const row=await env.DB.prepare('SELECT payload FROM sessions WHERE id=?').bind(removeSession[1]).first();
+    requireValue(!!row,'Session not found.',404);
+    const session=JSON.parse(row.payload);requireValue(!session.deleted_at,'Session not found.',404);
+    session.name=name;
+    const result=await env.DB.prepare('UPDATE sessions SET payload=? WHERE id=? AND payload=?').bind(JSON.stringify(session),session.id,row.payload).run();
+    requireValue(result.meta.changes===1,'Session changed. Refresh and try again.',409);
+    return json(session);
+   }
    if(removeSession&&request.method==='DELETE'){
     requireValue(!!owner,'Only the owner can delete sessions.',403);
     const row=await env.DB.prepare('SELECT payload FROM sessions WHERE id=?').bind(removeSession[1]).first();
