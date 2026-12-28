@@ -13,7 +13,7 @@ export function groupPlayerSessions(records) {
   for (const record of records) {
     const {game} = record;
     const key = game.session_id || `earlier:${game.date.slice(0,10)}`;
-    if (!groups.has(key)) groups.set(key, {id:key, sessionId:game.session_id, name:record.sessionName, date:game.date, records:[], points:0});
+    if (!groups.has(key)) groups.set(key, {id:key, sessionId:game.session_id, name:record.sessionName, date:record.sessionDate||game.date, records:[], points:0});
     const group = groups.get(key);
     group.records.push(record);
     group.points += record.result.final_points;
@@ -27,11 +27,12 @@ export function groupPlayerSessions(records) {
   }));
 }
 export function buildPlayerStats(data) {
-  const sessions = new Map(data.sessions.map(s => [s.id, s.name]));
+  const sessions = new Map(data.sessions.map(s => [s.id, {name:s.custom_name||s.name,date:/^\d{4}-\d{2}-\d{2}$/.test(s.custom_name||s.name)?(s.custom_name||s.name):null}]));
   const players = data.players.map(player => {
     const records = data.games.flatMap((game, index) => {
       const result = game.results.find(r => r.player_id === player.id);
-      return result ? [{ game, result, index, sessionName: sessions.get(game.session_id) || 'Earlier game' }] : [];
+      const session=sessions.get(game.session_id);
+      return result ? [{ game, result, index, sessionName: session?.name || 'Earlier game', sessionDate:session?.date }] : [];
     }).sort((a,b) => gameTime(b.game.date)-gameTime(a.game.date) || a.index-b.index);
     const count = records.length;
     const points = Number(records.reduce((sum,r) => sum+r.result.final_points,0).toFixed(1));

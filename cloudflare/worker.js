@@ -64,7 +64,7 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
     const row=await env.DB.prepare('SELECT payload FROM sessions WHERE id=?').bind(removeSession[1]).first();
     requireValue(!!row,'Session not found.',404);
     const session=JSON.parse(row.payload);requireValue(!session.deleted_at,'Session not found.',404);
-    session.name=name;
+    session.name=name;session.custom_name=name;
     const result=await env.DB.prepare('UPDATE sessions SET payload=? WHERE id=? AND payload=?').bind(JSON.stringify(session),session.id,row.payload).run();
     requireValue(result.meta.changes===1,'Session changed. Refresh and try again.',409);
     return json(session);
