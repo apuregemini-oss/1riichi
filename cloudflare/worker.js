@@ -142,11 +142,16 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
      games.push(game);
     }
     requireValue(games.every(game=>Math.abs(game.results.reduce((sum,result)=>sum+result.final_points,0))<1e-8),'Imported points do not balance.');
-    session.finished_at=[...existingGames,...games].reduce((latest,game)=>game.date>latest?game.date:latest,session.created_at);
+    const finishedAt=[...existingGames,...games].reduce((latest,game)=>game.date>latest?game.date:latest,session.created_at);
+    // Postgres has a trigger that prevents games from being inserted into a
+    // finished session. Open it while the import is being written, then finish.
+    session.finished_at=null;
     for(const player of additions)await env.DB.prepare('INSERT INTO players(id,name,payload) VALUES(?,?,?)').bind(player.id,player.name,JSON.stringify(player)).run();
     if(existing)await env.DB.prepare('UPDATE sessions SET payload=? WHERE id=?').bind(JSON.stringify(session),session.id).run();
     else await env.DB.prepare('INSERT INTO sessions(id,payload) VALUES(?,?)').bind(session.id,JSON.stringify(session)).run();
     for(const game of games)await env.DB.prepare('INSERT INTO games(id,session_id,payload) VALUES(?,?,?)').bind(game.id,session.id,JSON.stringify(game)).run();
+    session.finished_at=finishedAt;
+    await env.DB.prepare('UPDATE sessions SET payload=? WHERE id=?').bind(JSON.stringify(session),session.id).run();
     return json({session,game_count:existingGames.length+games.length,already_imported:false},201);
    }
    if(path==='/api/admin/sessions'&&request.method==='POST'){
