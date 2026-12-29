@@ -124,7 +124,13 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
     for(const entry of body.games){
      requireValue(Number.isInteger(entry.number)&&entry.number>0&&typeof entry.date==='string'&&Number.isFinite(Date.parse(entry.date))&&Array.isArray(entry.results)&&entry.results.length===4,'Invalid Chippirats game.');
      const results=entry.results.map(result=>({player_id:resolvePlayer(result.name).id,score:result.score}));
-     const game=makeGame({results,host_player_id:host.id,tie_breaks:entry.tie_breaks??[]},session,new Set(players.map(player=>player.id)));
+     // Imported Chippirats games can have Eric hosting without being one of
+     // the four players. Keep the ordinary scoring validation, then record
+     // the session host fee separately for each winner.
+     const game=makeGame({results,host_player_id:null,tie_breaks:entry.tie_breaks??[]},session,new Set(players.map(player=>player.id)));
+     const feeWinner=game.excel_fee_winner_player_id;
+     game.host_player_id=host.id;
+     game.host_fee={host_player_id:host.id,winner_player_id:feeWinner,chips:feeWinner===host.id?0:5};
      game.date=new Date(entry.date).toISOString();
      game.source_game_number=entry.number;
      game.notes='Imported from Chippirats. Raw scores reconstructed from the recorded points and placements; 30/10 uma and 20 oka. Host fee tracked separately.';
