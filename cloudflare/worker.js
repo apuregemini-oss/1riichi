@@ -106,7 +106,10 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
     requireValue(Array.isArray(body.games)&&body.games.length>0&&body.games.length<=100,'Invalid Chippirats games.');
     const sessions=await env.DB.prepare('SELECT payload FROM sessions').all();
     const existing=sessions.results.map(row=>JSON.parse(row.payload)).find(session=>session.source?.chippirats_session_id===sourceSessionId&&!session.deleted_at);
-    if(existing)return json({session:existing,game_count:(await env.DB.prepare('SELECT payload FROM games WHERE session_id=?').bind(existing.id).all()).results.length,already_imported:true});
+    const existingGameRows=existing?(await env.DB.prepare('SELECT payload FROM games WHERE session_id=?').bind(existing.id).all()).results:[];
+    const existingGames=existingGameRows.map(row=>JSON.parse(row.payload));
+    const alreadyImported=existing&&body.games.every(entry=>existingGames.some(game=>game.source?.chippirats_session_id===sourceSessionId&&game.source_game_number===entry.number));
+    if(alreadyImported)return json({session:existing,game_count:existingGames.length,already_imported:true});
     const playerRows=await env.DB.prepare('SELECT payload FROM players').all();
     const players=playerRows.results.map(row=>JSON.parse(row.payload));
     const aliases={'Alan O':'Alan','Eric N.':'Eric N'};
@@ -119,9 +122,10 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
      return player;
     };
     const host=resolvePlayer(body.host_player_name??'Eric C');
-    const session={...validateSession({name:body.name??'Chippirats import',starting_points:25000,target_points:30000,starting_chips:10,uma:[30,10,-10,-30],rate:.5,chip_rate:1}),id:crypto.randomUUID(),created_at:body.created_at||new Date().toISOString(),finished_at:body.finished_at||new Date().toISOString(),imported_only:true,host_player_id:host.id,source:{chippirats_session_id:sourceSessionId}};
+    const session=existing??{...validateSession({name:body.name??'Chippirats import',starting_points:25000,target_points:30000,starting_chips:10,uma:[30,10,-10,-30],rate:.5,chip_rate:1}),id:crypto.randomUUID(),created_at:body.created_at||new Date().toISOString(),finished_at:body.finished_at||new Date().toISOString(),imported_only:true,host_player_id:host.id,source:{chippirats_session_id:sourceSessionId}};
     const games=[];
     for(const entry of body.games){
+     if(existingGames.some(game=>game.source?.chippirats_session_id===sourceSessionId&&game.source_game_number===entry.number))continue;
      requireValue(Number.isInteger(entry.number)&&entry.number>0&&typeof entry.date==='string'&&Number.isFinite(Date.parse(entry.date))&&Array.isArray(entry.results)&&entry.results.length===4,'Invalid Chippirats game.');
      const results=entry.results.map(result=>({player_id:resolvePlayer(result.name).id,score:result.score}));
      // Imported Chippirats games can have Eric hosting without being one of
@@ -138,11 +142,12 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
      games.push(game);
     }
     requireValue(games.every(game=>Math.abs(game.results.reduce((sum,result)=>sum+result.final_points,0))<1e-8),'Imported points do not balance.');
-    session.finished_at=games.reduce((latest,game)=>game.date>latest?game.date:latest,session.created_at);
+    session.finished_at=[...existingGames,...games].reduce((latest,game)=>game.date>latest?game.date:latest,session.created_at);
     for(const player of additions)await env.DB.prepare('INSERT INTO players(id,name,payload) VALUES(?,?,?)').bind(player.id,player.name,JSON.stringify(player)).run();
-    await env.DB.prepare('INSERT INTO sessions(id,payload) VALUES(?,?)').bind(session.id,JSON.stringify(session)).run();
+    if(existing)await env.DB.prepare('UPDATE sessions SET payload=? WHERE id=?').bind(JSON.stringify(session),session.id).run();
+    else await env.DB.prepare('INSERT INTO sessions(id,payload) VALUES(?,?)').bind(session.id,JSON.stringify(session)).run();
     for(const game of games)await env.DB.prepare('INSERT INTO games(id,session_id,payload) VALUES(?,?,?)').bind(game.id,session.id,JSON.stringify(game)).run();
-    return json({session,game_count:games.length,already_imported:false},201);
+    return json({session,game_count:existingGames.length+games.length,already_imported:false},201);
    }
    if(path==='/api/admin/sessions'&&request.method==='POST'){
     const session={...validateSession(body),id:crypto.randomUUID(),created_at:new Date().toISOString()};
@@ -182,6 +187,6 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
   }
   requireValue(read,'Method not allowed.',405);
   return env.ASSETS.fetch(request);
- }catch(error){if(error instanceof InputError)return json({detail:error.message},error.status);console.error('Request failed',error.name);return json({detail:'Unable to process this request.'},500);}
+ }catch(error){if(error instanceof InputError)return json({detail:error.message},error.status);console.error('Request failed',error.name);if(new URL(request.url).pathname==='/api/admin/import/chippirats')return json({detail:`Import failed: ${String(error?.message??error).slice(0,240)}`},500);return json({detail:'Unable to process this request.'},500);}
 }
 export default {fetch:handle};
