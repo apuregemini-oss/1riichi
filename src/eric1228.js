@@ -1,0 +1,23 @@
+export const eric1228 = {
+  source_session_id: '6b32a71f180af0857e20b0b6',
+  name: 'Eric1228',
+  created_at: '2026-12-28T12:14:55-06:00',
+  host_player_name: 'Eric C',
+  games: [
+    {number:1,date:'2026-12-28T12:16:34-06:00',results:[{name:'Kyle',score:36700},{name:'TT',score:31300},{name:'Alan O',score:27400},{name:'Eric C',score:4600}]},
+    {number:2,date:'2026-12-28T13:17:34-06:00',results:[{name:'Alan O',score:29700},{name:'Eric C',score:25800},{name:'TT',score:24500},{name:'Kyle',score:20000}]},
+    {number:3,date:'2026-12-28T14:10:49-06:00',results:[{name:'Eric C',score:45600},{name:'Alan O',score:38200},{name:'TT',score:17900},{name:'Kyle',score:-1700}]},
+    {number:4,date:'2026-12-28T15:17:32-06:00',results:[{name:'Kyle',score:39500},{name:'Eric C',score:33000},{name:'TT',score:15700},{name:'Alan O',score:11800}]},
+    {number:5,date:'2026-12-28T16:14:55-06:00',results:[{name:'Eric C',score:33700},{name:'Kyle',score:32800},{name:'Alan O',score:30300},{name:'TT',score:3200}]},
+    {number:6,date:'2026-12-28T16:44:06-06:00',results:[{name:'Kyle',score:58800},{name:'Eric C',score:29700},{name:'Alan O',score:18000},{name:'TT',score:-6500}]},
+    {number:7,date:'2026-12-28T17:26:47-06:00',results:[{name:'Kyle',score:35100},{name:'Alan O',score:24700},{name:'TT',score:20600},{name:'Eric C',score:19600}]},
+    {number:8,date:'2026-12-28T18:37:25-06:00',results:[{name:'Eric N.',score:29300},{name:'Kyle',score:26800},{name:'TT',score:26800},{name:'Alan O',score:17100}],tie_breaks:[{score:26800,mode:'split'}]},
+    {number:9,date:'2026-12-28T19:39:00-06:00',results:[{name:'TT',score:33200},{name:'Alan O',score:30500},{name:'Kyle',score:21300},{name:'Eric N.',score:15000}]},
+    {number:10,date:'2026-12-28T20:42:45-06:00',results:[{name:'Eric C',score:36000},{name:'Eric N.',score:32600},{name:'Alan O',score:21700},{name:'TT',score:9700}]},
+    {number:11,date:'2026-12-28T21:54:25-06:00',results:[{name:'Kyle',score:29600},{name:'Alan O',score:26400},{name:'Eric N.',score:26100},{name:'TT',score:17900}]},
+    {number:12,date:'2026-12-28T22:50:23-06:00',results:[{name:'Eric N.',score:44600},{name:'Kyle',score:33100},{name:'TT',score:21100},{name:'Alan O',score:1200}]},
+    {number:13,date:'2026-12-28T23:39:00-06:00',results:[{name:'Eric N.',score:36500},{name:'Alan O',score:33200},{name:'Kyle',score:30700},{name:'TT',score:-400}]},
+    {number:14,date:'2026-12-29T00:35:19-06:00',results:[{name:'Eric C',score:44500},{name:'Alan O',score:27800},{name:'TT',score:17700},{name:'Kyle',score:10000}]},
+    {number:15,date:'2026-12-29T01:16:10-06:00',results:[{name:'TT',score:36700},{name:'Alan O',score:28900},{name:'Kyle',score:25100},{name:'Eric C',score:9300}]},
+  ],
+};

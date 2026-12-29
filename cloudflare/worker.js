@@ -99,6 +99,45 @@ export async function handle(request,env,ctx,authenticate=ownerIdentity){
     try{await env.DB.prepare('INSERT INTO players(id,name,payload) VALUES(?,?,?)').bind(player.id,name,JSON.stringify(player)).run();}catch(e){if(/unique|duplicate key/i.test(String(e)))throw new InputError('Player already exists.');throw e;}
     return json(player,201);
    }
+   if(path==='/api/admin/import/chippirats'&&request.method==='POST'){
+    requireValue(!!owner,'Only the owner can import Chippirats sessions.',403);
+    const sourceSessionId=body.source_session_id;
+    requireValue(typeof sourceSessionId==='string'&&/^[a-f0-9]{24}$/i.test(sourceSessionId),'Invalid Chippirats session ID.');
+    requireValue(Array.isArray(body.games)&&body.games.length>0&&body.games.length<=100,'Invalid Chippirats games.');
+    const sessions=await env.DB.prepare('SELECT payload FROM sessions').all();
+    const existing=sessions.results.map(row=>JSON.parse(row.payload)).find(session=>session.source?.chippirats_session_id===sourceSessionId&&!session.deleted_at);
+    if(existing)return json({session:existing,game_count:(await env.DB.prepare('SELECT payload FROM games WHERE session_id=?').bind(existing.id).all()).results.length,already_imported:true});
+    const playerRows=await env.DB.prepare('SELECT payload FROM players').all();
+    const players=playerRows.results.map(row=>JSON.parse(row.payload));
+    const aliases={'Alan O':'Alan','Eric N.':'Eric N'};
+    const additions=[];
+    const resolvePlayer=name=>{
+     requireValue(typeof name==='string'&&name.trim().length>0,'Invalid player name.');
+     const normalized=aliases[name.trim()]??name.trim();
+     let player=players.find(entry=>entry.name.toLowerCase()===normalized.toLowerCase());
+     if(!player){player={id:crypto.randomUUID(),name:normalized};players.push(player);additions.push(player);}
+     return player;
+    };
+    const host=resolvePlayer(body.host_player_name??'Eric C');
+    const session={...validateSession({name:body.name??'Chippirats import',starting_points:25000,target_points:30000,starting_chips:10,uma:[30,10,-10,-30],rate:.5,chip_rate:1}),id:crypto.randomUUID(),created_at:body.created_at||new Date().toISOString(),finished_at:body.finished_at||new Date().toISOString(),imported_only:true,host_player_id:host.id,source:{chippirats_session_id:sourceSessionId}};
+    const games=[];
+    for(const entry of body.games){
+     requireValue(Number.isInteger(entry.number)&&entry.number>0&&typeof entry.date==='string'&&Number.isFinite(Date.parse(entry.date))&&Array.isArray(entry.results)&&entry.results.length===4,'Invalid Chippirats game.');
+     const results=entry.results.map(result=>({player_id:resolvePlayer(result.name).id,score:result.score}));
+     const game=makeGame({results,host_player_id:host.id,tie_breaks:entry.tie_breaks??[]},session,new Set(players.map(player=>player.id)));
+     game.date=new Date(entry.date).toISOString();
+     game.source_game_number=entry.number;
+     game.notes='Imported from Chippirats. Raw scores reconstructed from the recorded points and placements; 30/10 uma and 20 oka. Host fee tracked separately.';
+     game.source={chippirats_session_id:sourceSessionId,chippirats_game_id:`${sourceSessionId}-game-${entry.number}`};
+     games.push(game);
+    }
+    requireValue(games.every(game=>Math.abs(game.results.reduce((sum,result)=>sum+result.final_points,0))<1e-8),'Imported points do not balance.');
+    session.finished_at=games.reduce((latest,game)=>game.date>latest?game.date:latest,session.created_at);
+    for(const player of additions)await env.DB.prepare('INSERT INTO players(id,name,payload) VALUES(?,?,?)').bind(player.id,player.name,JSON.stringify(player)).run();
+    await env.DB.prepare('INSERT INTO sessions(id,payload) VALUES(?,?)').bind(session.id,JSON.stringify(session)).run();
+    for(const game of games)await env.DB.prepare('INSERT INTO games(id,session_id,payload) VALUES(?,?,?)').bind(game.id,session.id,JSON.stringify(game)).run();
+    return json({session,game_count:games.length,already_imported:false},201);
+   }
    if(path==='/api/admin/sessions'&&request.method==='POST'){
     const session={...validateSession(body),id:crypto.randomUUID(),created_at:new Date().toISOString()};
     await env.DB.prepare('INSERT INTO sessions(id,payload) VALUES(?,?)').bind(session.id,JSON.stringify(session)).run();return json(session,201);
